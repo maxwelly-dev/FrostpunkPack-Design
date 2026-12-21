@@ -1,0 +1,21 @@
+
+{
+  "task_id": "QUICK-001",
+  "project": "proj_ees9t637vb",
+  "roles": {
+    "agent": {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "reasoning": "low",
+      "environment": "env_ffs5u7r9qt"
+    }
+  },
+  "stages": [
+    {
+      "id": "execute",
+      "role": "agent",
+      "prompt": "Read AGENTS.md. TASK: [INSERT TASK]. Make minimal scoped changes. Run relevant checks. Report actual results, changed files and blockers. No unrelated changes, commit or push.",
+      "next": null
+    }
+  ]
+}
