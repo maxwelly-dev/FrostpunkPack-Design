@@ -1,0 +1,38 @@
+# Third-party binaries
+*.jar
+*.mrpack
+
+# Minecraft runtime and user data
+**/saves/
+**/world/
+**/worlds/
+**/logs/
+**/crash-reports/
+**/screenshots/
+**/run/
+**/runtime/
+**/usercache.json
+**/usernamecache.json
+**/servers.dat*
+**/options.txt
+
+# Secrets and local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.keystore
+credentials.json
+secrets.json
+
+# Gradle and IDE build output
+.gradle/
+**/build/
+**/out/
+.idea/
+*.iml
+
+# Gradle wrapper bootstrap
+!gradle/wrapper/gradle-wrapper.jar
