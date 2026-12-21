@@ -1,0 +1,30 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+group = 'com.frostpunkpack'
+version = '0.1.0'
+base.archivesName = 'frostpunkpack'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = '21.1.268'
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('test-client')
+        }
+        server {
+            server()
+            gameDirectory = project.file('test-server')
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        frostpunkpack {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+

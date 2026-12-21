@@ -1,0 +1,98 @@
+[21Dec2026 06:41:31.782] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserverdev, --gameDir, ., --fml.fmlVersion, 4.0.45, --fml.mcVersion, 1.21.1, --fml.neoForgeVersion, 21.1.268, --fml.neoFormVersion, 20240808.144430, --nogui]
+[21Dec2026 06:41:31.784] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: JVM identified as Eclipse Adoptium OpenJDK 64-Bit Server VM 21.0.13.1+2-LTS
+[21Dec2026 06:41:31.784] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 11.0.5+main.901c6ea8 starting: java version 21.0.13.1 by Eclipse Adoptium; OS Windows 11 arch amd64 version 10.0
+[21Dec2026 06:41:31.867] [main/INFO] [net.neoforged.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserverdev
+[21Dec2026 06:41:31.902] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=union:/C:/Users/Maxwelly/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/26d01f0567ab46e9ca0d2ed89d0ecc11aadbd433/sponge-mixin-0.16.4+mixin.0.8.7.jar%2394!/ Service=ModLauncher Env=SERVER
+[21Dec2026 06:41:32.112] [main/INFO] [net.neoforged.fml.loading.moddiscovery.locators.JarInJarDependencyLocator/]: Found 3 dependencies adding them to mods collection
+[21Dec2026 06:41:32.113] [main/INFO] [net.neoforged.fml.loading.moddiscovery.ModDiscoverer/]: 
+     Mod List:
+		Name Version (Mod Id)
+
+		Cold Sweat 2.4.5 (cold_sweat)
+		FrostpunkPack 0.1.0 (frostpunkpack)
+		Minecraft 1.21.1 (minecraft)
+		NeoForge 21.1.268 (neoforge)
+		Sable Companion 1.4.2 (sablecompanion)
+[21Dec2026 06:41:32.521] [main/INFO] [mixin/]: Compatibility level set to JAVA_21
+[21Dec2026 06:41:32.524] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserverdev' with arguments [--gameDir, ., --nogui]
+[21Dec2026 06:41:32.575] [main/WARN] [mixin/]: Reference map 'cold_sweat.mixin-refmap.json' for cold_sweat.mixin.json could not be read. If this is a development environment you can ignore this message
+[21Dec2026 06:41:32.747] [main/WARN] [mixin/]: Error loading class: com/mrbysco/spoiled/config/SpoiledConfigCache (java.lang.ClassNotFoundException: com.mrbysco.spoiled.config.SpoiledConfigCache)
+[21Dec2026 06:41:32.748] [main/WARN] [mixin/]: @Mixin target com.mrbysco.spoiled.config.SpoiledConfigCache was not found cold_sweat.mixin.json:compat.MixinSpoiledIcebox$ContainerModifier from mod cold_sweat
+[21Dec2026 06:41:33.290] [main/INFO] [MixinExtras|Service/]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[21Dec2026 06:41:36.370] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, location] and [teleport, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[21Dec2026 06:41:36.371] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, location] and [teleport, targets] with inputs: [0.1 -0.5 .9, 0 0 0]
+[21Dec2026 06:41:36.373] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, destination] and [teleport, targets] with inputs: [Player, 0123, @e, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[21Dec2026 06:41:36.374] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, targets] and [teleport, destination] with inputs: [Player, 0123, dd12be42-52a9-4a91-a8a1-11c01849e498]
+[21Dec2026 06:41:36.375] [main/WARN] [net.minecraft.commands.Commands/]: Ambiguity between arguments [teleport, targets, location] and [teleport, targets, destination] with inputs: [0.1 -0.5 .9, 0 0 0]
+[21Dec2026 06:41:36.409] [modloading-worker-0/INFO] [net.neoforged.neoforge.common.NeoForgeMod/NEOFORGE-MOD]: NeoForge mod loading, version 21.1.268, for MC 1.21.1
+[21Dec2026 06:41:36.553] [modloading-sync-worker/INFO] [Cold Sweat/]: Gathering Cold Sweat registries
+[21Dec2026 06:41:36.554] [modloading-sync-worker/INFO] [Cold Sweat/]: The event bus was started early to gather Cold Sweat registries; it will now be stopped again until the correct loading phase.
+[21Dec2026 06:41:36.572] [modloading-sync-worker/WARN] [mixin/]: @Inject(@At("INVOKE")) Shift.BY=2 on cold_sweat.mixin.json:MixinRegistration from mod cold_sweat::handler$zba000$cold_sweat$loadRegistryContents exceeds the maximum allowed value: 0. Increase the value of maxShiftBy to suppress this warning.
+[21Dec2026 06:41:36.825] [main/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[21Dec2026 06:41:36.889] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/C:/Users/Maxwelly/Desktop/FrostpunkPack-Design/build/moddev/artifacts/neoforge-21.1.268.jar%23126!/assets/.mcassetsroot' uses unexpected schema
+[21Dec2026 06:41:36.890] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/C:/Users/Maxwelly/Desktop/FrostpunkPack-Design/build/moddev/artifacts/neoforge-21.1.268.jar%23126!/data/.mcassetsroot' uses unexpected schema
+[21Dec2026 06:41:37.142] [main/INFO] [Cold Sweat/]: Skipping registration of cold_sweat:world/temp_region cold_sweat:compat/default_aether: required mods not met
+[21Dec2026 06:41:37.144] [main/INFO] [Cold Sweat/]: Skipping registration of cold_sweat:item/insulator cold_sweat:create/netherite_backtank: required mods not met
+[21Dec2026 06:41:37.144] [main/INFO] [Cold Sweat/]: Skipping registration of cold_sweat:item/insulator cold_sweat:create_sa/netherite_jetpack_chestplate: required mods not met
+[21Dec2026 06:41:37.144] [main/INFO] [Cold Sweat/]: Skipping registration of cold_sweat:item/insulator cold_sweat:irons_spells/fireward_ring: required mods not met
+[21Dec2026 06:41:37.145] [main/INFO] [Cold Sweat/]: Skipping registration of cold_sweat:item/insulator cold_sweat:irons_spells/frostward_ring: required mods not met
+[21Dec2026 06:41:37.146] [main/INFO] [Cold Sweat/]: Skipping registration of cold_sweat:entity/entity_temp cold_sweat:soul_fire_d/on_normal_fire: required mods not met
+[21Dec2026 06:41:37.146] [main/INFO] [Cold Sweat/]: Skipping registration of cold_sweat:entity/entity_temp cold_sweat:soul_fire_d/on_soul_fire: required mods not met
+[21Dec2026 06:41:37.381] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 1318 recipes
+[21Dec2026 06:41:37.469] [main/INFO] [net.minecraft.advancements.AdvancementTree/]: Loaded 1420 advancements
+[21Dec2026 06:41:37.700] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting minecraft server version 1.21.1
+[21Dec2026 06:41:37.700] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Loading properties
+[21Dec2026 06:41:37.700] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Default game type: SURVIVAL
+[21Dec2026 06:41:37.700] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Generating keypair
+[21Dec2026 06:41:37.725] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting Minecraft server on *:25565
+[21Dec2026 06:41:37.765] [Server thread/INFO] [net.minecraft.server.network.ServerConnectionListener/]: Using default channel type
+[21Dec2026 06:41:37.784] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[21Dec2026 06:41:37.784] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: The server will make no attempt to authenticate usernames. Beware.
+[21Dec2026 06:41:37.784] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[21Dec2026 06:41:37.784] [Server thread/WARN] [net.minecraft.server.dedicated.DedicatedServer/]: To change this, set "online-mode" to "true" in the server.properties file.
+[21Dec2026 06:41:37.794] [Server thread/INFO] [Cold Sweat/]: Loading registries from configs...
+[21Dec2026 06:41:37.795] [Server thread/INFO] [Cold Sweat/]: Loading registries from data resources...
+[21Dec2026 06:41:37.797] [Server thread/INFO] [Cold Sweat/]: Handling registry modifiers...
+[21Dec2026 06:41:37.797] [Server thread/INFO] [Cold Sweat/]: Loaded 0 insulators.
+[21Dec2026 06:41:37.797] [Server thread/INFO] [Cold Sweat/]: Loaded 0 fuels.
+[21Dec2026 06:41:37.798] [Server thread/INFO] [Cold Sweat/]: Loaded 0 foods.
+[21Dec2026 06:41:37.798] [Server thread/INFO] [Cold Sweat/]: Loaded 0 item temperatures.
+[21Dec2026 06:41:37.798] [Server thread/INFO] [Cold Sweat/]: Loaded 0 drying items.
+[21Dec2026 06:41:37.798] [Server thread/INFO] [Cold Sweat/]: Loaded 0 insulation slots configs.
+[21Dec2026 06:41:37.799] [Server thread/INFO] [Cold Sweat/]: Loaded 1 block temperatures: [frostpunkpack:static_heat_test]
+[21Dec2026 06:41:37.799] [Server thread/INFO] [Cold Sweat/]: Loaded 0 biome temperatures.
+[21Dec2026 06:41:37.799] [Server thread/INFO] [Cold Sweat/]: Loaded 0 dimension temperatures.
+[21Dec2026 06:41:37.800] [Server thread/INFO] [Cold Sweat/]: Loaded 0 structure temperatures.
+[21Dec2026 06:41:37.802] [Server thread/INFO] [Cold Sweat/]: Loaded 1 depth temperatures: [cold_sweat:default]
+[21Dec2026 06:41:37.802] [Server thread/INFO] [Cold Sweat/]: Loaded 1 insulated mounts: [cold_sweat:strider]
+[21Dec2026 06:41:37.802] [Server thread/INFO] [Cold Sweat/]: Loaded 0 entity spawn biomes.
+[21Dec2026 06:41:37.803] [Server thread/INFO] [Cold Sweat/]: Loaded 2 entity temperatures: [cold_sweat:furnace_minecart, cold_sweat:on_fire]
+[21Dec2026 06:41:37.803] [Server thread/INFO] [Cold Sweat/]: Loaded 0 entity climates.
+[21Dec2026 06:41:37.804] [Server thread/INFO] [Cold Sweat/]: Loaded 2 temp effects: [cold_sweat:default_entity, cold_sweat:default_player]
+[21Dec2026 06:41:37.804] [Server thread/INFO] [Cold Sweat/]: Loading TOML configs...
+[21Dec2026 06:41:37.812] [Server thread/INFO] [Cold Sweat/]: Loading BlockTemps...
+[21Dec2026 06:41:37.841] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Preparing level "world"
+[21Dec2026 06:41:38.189] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[21Dec2026 06:41:38.349] [worldgen/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[21Dec2026 06:41:38.410] [Server thread/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 221 ms
+[21Dec2026 06:41:38.410] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Done (0.618s)! For help, type "help"
+[21Dec2026 06:41:38.410] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Starting remote control listener
+[21Dec2026 06:41:38.413] [Server thread/INFO] [net.minecraft.server.rcon.thread.GenericThread/]: Thread RCON Listener started
+[21Dec2026 06:41:38.413] [Server thread/INFO] [net.minecraft.server.rcon.thread.RconThread/]: RCON running on 0.0.0.0:25575
+[21Dec2026 06:41:38.434] [Server thread/INFO] [net.neoforged.neoforge.gametest.GameTestHooks/]: Enabled Gametest Namespaces: []
+[21Dec2026 06:41:38.443] [Server thread/INFO] [net.neoforged.neoforge.server.permission.PermissionAPI/]: Successfully initialized permission handler neoforge:default_handler
+[21Dec2026 06:41:46.549] [RCON Listener #1/INFO] [net.minecraft.server.rcon.thread.GenericThread/]: Thread RCON Client /127.0.0.1 started
+[21Dec2026 06:41:46.557] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Rcon: Changed the block at 0, 100, 0]
+[21Dec2026 06:41:46.558] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Rcon: Stopping the server]
+[21Dec2026 06:41:46.558] [RCON Client /127.0.0.1 #2/INFO] [net.minecraft.server.rcon.thread.RconClient/]: Thread RCON Client /127.0.0.1 shutting down
+[21Dec2026 06:41:46.597] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[21Dec2026 06:41:46.598] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving players
+[21Dec2026 06:41:46.598] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving worlds
+[21Dec2026 06:41:46.728] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[21Dec2026 06:41:46.864] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[21Dec2026 06:41:46.873] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[21Dec2026 06:41:46.888] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[21Dec2026 06:41:46.888] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[21Dec2026 06:41:46.888] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[21Dec2026 06:41:46.888] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
+[21Dec2026 06:41:46.917] [Server thread/INFO] [net.minecraft.server.rcon.thread.GenericThread/]: Thread RCON Listener stopped

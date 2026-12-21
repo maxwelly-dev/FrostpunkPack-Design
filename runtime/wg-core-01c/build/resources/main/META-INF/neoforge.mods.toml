@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+[[mods]]
+modId="wgcore01cprobe"
+version="1.0"
+displayName="WG Core Runtime Probe"
