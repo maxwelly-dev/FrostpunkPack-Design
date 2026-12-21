@@ -1,0 +1,50 @@
+# Oversee state and runner artifacts (database files are created at the repo root).
+/*.sqlite
+/*.sqlite3
+/*.sqlite-journal
+/*.sqlite-wal
+/*.sqlite-shm
+/*.sqlite3-journal
+/*.sqlite3-wal
+/*.sqlite3-shm
+/*.sqlite*.lock
+/tmp/
+/temp/
+
+# Python-generated files and local environments.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local editor state.
+/.obsidian/
+
+# Minecraft and isolated task runtimes.
+/runtime/*/client/
+/runtime/*/server/
+/runtime/*/test-server/
+/runtime/*/pydeps/
+/run/
+/runs/
+/saves/
+/logs/
+/crash-reports/
+/.minecraft/
+mods/*.jar
+
+# Gradle-generated files.
+.gradle/
+build/
+
+# Local secrets and environment settings.
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+/secrets/
+/credentials/

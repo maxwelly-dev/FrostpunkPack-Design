@@ -1,6 +1,0 @@
-minecraft:worldgen/noise_settings/overworld.json
-vanilla
-mod/mr_still_life
-mod/mr_lithosphere
-minecraft:dimension/overworld.json
-mod/mr_still_life

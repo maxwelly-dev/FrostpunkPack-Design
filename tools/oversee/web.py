@@ -1,0 +1,208 @@
+"""Local Flask control surface for the durable Oversee runner."""
+
+from __future__ import annotations
+
+import hmac
+import json
+import secrets
+import sqlite3
+import tempfile
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, render_template, request
+from werkzeug.exceptions import HTTPException
+
+from .continuous import run_continuously
+from .pipeline import PipelineRunner, load_config
+
+
+def create_app(database: str | Path, *, runner: PipelineRunner | None = None) -> Flask:
+    app = Flask(__name__, template_folder="web_templates", static_folder="web_static")
+    app.config["JSON_SORT_KEYS"] = False
+    app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
+    db_path = str(Path(database).resolve())
+    runner = runner or PipelineRunner(db_path)
+    token = secrets.token_urlsafe(32)
+    workers: dict[str, threading.Thread] = {}
+    workers_lock = threading.Lock()
+    app.extensions["oversee_workers"] = workers
+
+    @contextmanager
+    def database_connection():
+        db = sqlite3.connect(db_path, timeout=30)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    with database_connection() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS templates (name TEXT PRIMARY KEY, config TEXT NOT NULL)")
+
+    @app.before_request
+    def local_only():
+        if request.host.split(":")[0].lower() not in {"localhost", "127.0.0.1", "[::1]"}:
+            abort(403)
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            if not hmac.compare_digest(request.headers.get("X-Oversee-Token", ""), token):
+                abort(403)
+            origin = request.headers.get("Origin")
+            if origin and origin.rstrip("/") != request.host_url.rstrip("/"):
+                abort(403)
+
+    @app.errorhandler(HTTPException)
+    def client_error(error):
+        return jsonify(error=error.description), error.code
+
+    @app.errorhandler(Exception)
+    def server_error(error):
+        app.logger.exception("API request failed: %s", request.path, exc_info=error)
+        return jsonify(error=f"{type(error).__name__}: {error}"), 500
+
+    @app.get("/")
+    def index():
+        response = app.make_response(render_template("index.html", token=token))
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+        return response
+
+    @app.get("/api/catalog")
+    def catalog():
+        return jsonify(providers=runner.bb.providers())
+
+    @app.get("/api/models/<provider>")
+    def models(provider):
+        environment = (request.args.get("environment") or "").strip() or None
+        return jsonify(models=runner.bb.models(provider.strip(), environment=environment))
+
+    def checked_config(value):
+        if not isinstance(value, dict):
+            abort(400, "Configuration must be a JSON object")
+        value = json.loads(json.dumps(value))
+        if isinstance(value.get("project"), str):
+            value["project"] = value["project"].strip()
+        if isinstance(value.get("repository"), str) and value["repository"].strip():
+            value["repository"] = str(Path(value["repository"]).resolve())
+        roles = value.get("roles")
+        if isinstance(roles, dict):
+            normalized = {}
+            for name, role in roles.items():
+                clean_name = name.strip()
+                if not clean_name or clean_name in normalized:
+                    abort(400, "Role identifiers must be unique and nonempty after trimming")
+                if isinstance(role, dict):
+                    for key in ("provider", "model", "environment"):
+                        if isinstance(role.get(key), str):
+                            role[key] = role[key].strip()
+                normalized[clean_name] = role
+            value["roles"] = normalized
+        if isinstance(value.get("stages"), list):
+            for stage in value["stages"]:
+                if isinstance(stage, dict) and isinstance(stage.get("role"), str):
+                    stage["role"] = stage["role"].strip()
+        # Web inputs cannot resolve arbitrary server-side prompt_file paths.
+        stages = value.get("stages")
+        if not isinstance(stages, list) or any(not isinstance(s, dict) or "prompt_file" in s for s in stages):
+            abort(400, "Each stage must contain an inline prompt")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pipeline.json"
+            path.write_text(json.dumps(value), encoding="utf-8")
+            try:
+                return load_config(path)
+            except (ValueError, KeyError, TypeError) as exc:
+                abort(400, str(exc))
+
+    @app.post("/api/validate")
+    def validate():
+        return jsonify(config=checked_config(request.get_json(silent=True)))
+
+    @app.get("/api/templates")
+    def templates():
+        with database_connection() as db:
+            return jsonify(templates=[dict(row) for row in db.execute("SELECT name, config FROM templates ORDER BY name")])
+
+    @app.put("/api/templates/<name>")
+    def save_template(name):
+        if not name or len(name) > 80 or not all(c.isalnum() or c in " _-." for c in name):
+            abort(400, "Template name must be 1–80 letters, digits, spaces, _, - or .")
+        config = checked_config(request.get_json(silent=True))
+        with database_connection() as db:
+            db.execute("INSERT OR REPLACE INTO templates VALUES (?,?)", (name, json.dumps(config)))
+            db.commit()
+        return jsonify(name=name)
+
+    @app.get("/api/runs")
+    def runs():
+        with database_connection() as db:
+            rows = db.execute("SELECT id, state, current_stage, error, created_at FROM runs ORDER BY created_at DESC, rowid DESC").fetchall()
+            return jsonify(runs=[dict(row) for row in rows])
+
+    @app.get("/api/runs/<run_id>")
+    def inspect(run_id):
+        try:
+            return jsonify(runner.inspect(run_id))
+        except KeyError:
+            abort(404, "Unknown run")
+
+    @app.post("/api/runs")
+    def start():
+        config = checked_config(request.get_json(silent=True))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pipeline.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            run_id = runner.start(path)
+        return jsonify(run_id=run_id, state="paused"), 201
+
+    def dispatch(run_id: str, *, resume: bool):
+        if request.get_json(silent=True) != {"confirm": True}:
+            abort(400, "Explicit live dispatch confirmation required")
+        try:
+            snapshot = runner.inspect(run_id)
+        except KeyError:
+            abort(404, "Unknown run")
+        if snapshot["run"]["state"] in {"cancelled", "completed"}:
+            abort(409, "Run is terminal")
+        with workers_lock:
+            if run_id in workers and workers[run_id].is_alive():
+                abort(409, "Worker already active")
+
+            def work():
+                try:
+                    if resume and snapshot["run"]["error"]:
+                        runner.resume(run_id, wait_seconds=2)
+                    run_continuously(runner, run_id, wait_seconds=2, poll_seconds=2, report=lambda _: None)
+                except Exception as exc:
+                    try:
+                        runner._set_state(run_id, "blocked", f"Worker error: {type(exc).__name__}: {exc}")
+                    except Exception:
+                        pass
+
+            thread = threading.Thread(target=work, daemon=True, name=f"oversee-{run_id[:8]}")
+            workers[run_id] = thread
+            thread.start()
+        return jsonify(run_id=run_id, worker="started"), 202
+
+    @app.post("/api/runs/<run_id>/dispatch")
+    def launch(run_id):
+        return dispatch(run_id, resume=False)
+
+    @app.post("/api/runs/<run_id>/resume")
+    def resume(run_id):
+        return dispatch(run_id, resume=True)
+
+    @app.post("/api/runs/<run_id>/<action>")
+    def control(run_id, action):
+        if action not in {"pause", "cancel"}:
+            abort(404, "Unknown action")
+        try:
+            getattr(runner, action)(run_id)
+            return jsonify(runner.inspect(run_id))
+        except KeyError:
+            abort(404, "Unknown run")
+        except RuntimeError as exc:
+            abort(409, str(exc))
+
+    return app

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="oversee-token" content="{{ token }}"><title>Oversee</title><link rel="stylesheet" href="/web_static/app.css"></head>
+<body><header><h1>Oversee</h1><p>Local pipeline control</p></header><main>
+<section><h2>Pipeline</h2><label>Task ID <input id="task" value="SMOKE"></label><label>Project ID <input id="project"></label>
+<label>Git repository path <input id="repository" placeholder="Defaults to the server checkout"></label>
+<div class="row"><h3>Roles</h3><button id="add-role">Add role</button></div><div id="roles"></div>
+<div class="row"><h3>Ordered stages</h3><button id="add-stage">Add stage</button></div><div id="stages"></div>
+<div class="row"><button id="validate">Validate</button><button id="create">Create run</button></div>
+<div class="row"><input id="template-name" placeholder="Template name"><button id="save-template">Save template</button><select id="templates"><option value="">Load template…</option></select></div>
+<details><summary>JSON configuration</summary><textarea id="json" rows="18" spellcheck="false"></textarea><div class="row"><button id="apply-json">Apply JSON</button><button id="import-json">Import file</button><button id="export-json">Export file</button><input id="json-file" type="file" accept=".json,application/json" hidden></div></details></section>
+<section><h2>Runs</h2><div id="run-list"></div><h3 id="run-title">Select a run</h3><div class="row"><button id="dispatch">Dispatch</button><button id="resume">Resume</button><button id="pause">Pause</button><button id="cancel">Cancel</button></div><div id="run-state"></div><div id="run-summary"></div><ol id="stage-progress"></ol><details><summary>Stage output and prompts</summary><pre id="inspection"></pre></details></section>
+<p id="message" role="status"></p></main><script src="/web_static/app.js" defer></script></body></html>

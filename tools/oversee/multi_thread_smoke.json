@@ -1,0 +1,43 @@
+{
+  "task_id": "TOOL-AUTO-07-SMOKE",
+  "project": "proj_ees9t637vb",
+  "roles": {
+    "inspector": {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "reasoning": "low",
+      "environment": "env_ffs5u7r9qt"
+    },
+    "reviewer": {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "reasoning": "low",
+      "environment": "env_ffs5u7r9qt"
+    }
+  },
+  "stages": [
+    {
+      "id": "inspect",
+      "role": "inspector",
+      "prompt": "Run only git rev-parse --verify HEAD in this checkout. Do not edit files or change the index. Report the exact full commit ID as implementation_commit, cite the command and its output in evidence_refs, and mark git-head PASS only if the command succeeds. This is a read-only pipeline smoke test.",
+      "required_checks": ["git-head"],
+      "next": "independent-review"
+    },
+    {
+      "id": "independent-review",
+      "kind": "review",
+      "role": "reviewer",
+      "prompt": "You are an independent reviewer in a separate pipeline role. Run only git rev-parse --verify HEAD in this checkout. Do not edit files or change the index. Compare the exact full commit ID with the inspector result below. Use that same ID as implementation_commit. Cite the command, observed ID, and comparison in evidence_refs. Mark git-head-match PASS only if the command succeeds and the IDs match; otherwise return FAIL with the discrepancy. Inspector result:\n{{previous_output}}",
+      "required_checks": ["git-head-match"],
+      "next": "final-verify"
+    },
+    {
+      "id": "final-verify",
+      "kind": "final-report",
+      "role": "inspector",
+      "prompt": "This stage returns to the inspector role. Run only git rev-parse --verify HEAD in this checkout. Do not edit files or change the index. Compare the exact full commit ID with the reviewer result below and with your own earlier inspection in this thread. Use the same ID as implementation_commit. Cite the command, observed ID, and both comparisons in evidence_refs. Mark final-head-match PASS only if the command succeeds and all three IDs match; otherwise return FAIL with the discrepancy. Reviewer result:\n{{previous_output}}",
+      "required_checks": ["final-head-match"],
+      "next": null
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "task_id": "TOOL-AUTO-SMOKE",
+  "project": "proj_ees9t637vb",
+  "roles": {
+    "git-inspector": {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "reasoning": "low",
+      "environment": "env_ffs5u7r9qt"
+    }
+  },
+  "stages": [
+    {
+      "id": "inspect",
+      "role": "git-inspector",
+      "prompt": "Run only git rev-parse --verify HEAD and git --no-optional-locks status --porcelain=v1 --untracked-files=all in the checkout. Do not edit files or change the index. Use the existing full HEAD as implementation_commit. In evidence_refs record the commands and the exact porcelain output, or explicitly record empty output. Mark git-head and git-status PASS only if their respective commands succeeded. An existing dirty checkout is a valid observation.",
+      "required_checks": ["git-head", "git-status"],
+      "next": "verify"
+    },
+    {
+      "id": "verify",
+      "kind": "review",
+      "role": "git-inspector",
+      "prompt": "Independently rerun only git rev-parse --verify HEAD and git --no-optional-locks status --porcelain=v1 --untracked-files=all in the checkout. Do not edit files or change the index. Compare the observed full HEAD and exact porcelain output with the inspection below. Use the inspected commit as implementation_commit and cite the current observations in evidence_refs. Mark each check PASS only if the corresponding command succeeded and matched the inspection. If either differs, return FAIL with evidence including the observed difference. Inspection result:\n{{previous_output}}",
+      "required_checks": ["git-head", "git-status"],
+      "next": null
+    }
+  ]
+}

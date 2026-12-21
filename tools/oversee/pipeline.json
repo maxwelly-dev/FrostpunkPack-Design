@@ -1,0 +1,27 @@
+{
+  "task_id": "TOOL-AUTO-SMOKE",
+  "project": "YOUR_PROJECT_ID",
+  "roles": {
+    "agent": {
+      "provider": "codex",
+      "model": "YOUR_MODEL_ID",
+      "reasoning": "low",
+      "environment": "YOUR_ENVIRONMENT_ID"
+    }
+  },
+  "stages": [
+    {
+      "id": "inspect",
+      "role": "agent",
+      "prompt": "Inspect the current Git HEAD and repository status. Record actual evidence. Do not modify files.",
+      "required_checks": ["git-head"],
+      "next": "verify"
+    },
+    {
+      "id": "verify",
+      "role": "agent",
+      "prompt": "Verify the previous result without modifying files. Previous result: {{previous_output}}",
+      "next": null
+    }
+  ]
+}
