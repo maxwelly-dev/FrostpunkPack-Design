@@ -53,7 +53,67 @@ class BBCLITests(unittest.TestCase):
         cli = BBCLI(runner=fake)
         self.assertEqual(cli.version(), "0.49.0")
         cli.validate_selection("codex", "model-a", "high")
-        self.assertEqual(fake.calls[0][0], ["bb", "--version"])
+        self.assertEqual(fake.calls[0][0], [cli.executable, "--version"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher behavior")
+    def test_windows_path_discovery_prefers_exe_and_accepts_cmd(self):
+        with patch("tools.oversee.bb_cli.shutil.which", side_effect=lambda name: {
+            "bb.exe": r"C:\Tools\bb.exe", "bb.cmd": r"C:\Tools\bb.cmd"
+        }.get(name)):
+            self.assertEqual(BBCLI(runner=FakeRunner([])).executable, r"C:\Tools\bb.exe")
+        with patch("tools.oversee.bb_cli.shutil.which", side_effect=lambda name: {
+            "bb.cmd": r"C:\Tools\bb.cmd"
+        }.get(name)):
+            self.assertEqual(BBCLI(runner=FakeRunner([])).executable, r"C:\Tools\bb.cmd")
+        with patch("tools.oversee.bb_cli.shutil.which", side_effect=lambda name: {
+            "custom.cmd": r"C:\Tools\custom.cmd"
+        }.get(name)):
+            self.assertEqual(BBCLI(executable="custom", runner=FakeRunner([])).executable, r"C:\Tools\custom.cmd")
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher behavior")
+    def test_windows_standard_install_and_explicit_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bin_dir = Path(directory) / "bin"
+            bin_dir.mkdir()
+            shim = bin_dir / "bb.cmd"
+            shim.write_text("@echo off\n", encoding="utf-8")
+            home_shim = Path(directory) / ".bb" / "bin" / "bb.cmd"
+            home_shim.parent.mkdir(parents=True)
+            home_shim.write_text("@echo off\n", encoding="utf-8")
+            custom = Path(directory) / "custom.exe"
+            custom.write_bytes(b"")
+            with patch.dict(os.environ, {"BB_DATA_DIR": directory, "BB_CLI": ""}), \
+                    patch("tools.oversee.bb_cli.shutil.which", return_value=None):
+                self.assertEqual(BBCLI(runner=FakeRunner([])).executable, str(shim))
+                self.assertEqual(BBCLI(executable=str(custom), runner=FakeRunner([])).executable, str(custom))
+                with patch.dict(os.environ, {"BB_CLI": str(custom)}):
+                    self.assertEqual(BBCLI(runner=FakeRunner([])).executable, str(custom))
+            with patch.dict(os.environ, {"BB_DATA_DIR": "", "BB_CLI": ""}), \
+                    patch("tools.oversee.bb_cli.shutil.which", return_value=None), \
+                    patch("tools.oversee.bb_cli.Path.home", return_value=Path(directory)):
+                self.assertEqual(BBCLI(runner=FakeRunner([])).executable, str(home_shim))
+            with patch.dict(os.environ, {"BB_DATA_DIR": str(Path(directory) / "missing"), "BB_CLI": ""}), \
+                    patch("tools.oversee.bb_cli.shutil.which", return_value=None), \
+                    patch("tools.oversee.bb_cli.Path.home", return_value=Path(directory)):
+                self.assertEqual(BBCLI(runner=FakeRunner([])).executable, str(home_shim))
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher behavior")
+    def test_cmd_rejects_shell_controls_before_dispatch(self):
+        fake = FakeRunner([])
+        cli = BBCLI(executable=r"C:\Tools\bb.cmd", runner=fake)
+        with self.assertRaises(ValueError):
+            cli._run(["provider", "models", "codex&whoami"])
+        with self.assertRaises(ValueError):
+            cli._run(["thread", "spawn", "--project", "%COMSPEC%"])
+        self.assertEqual(fake.calls, [])
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher behavior")
+    def test_exe_keeps_argument_boundaries(self):
+        fake = FakeRunner([ok([])])
+        cli = BBCLI(executable=r"C:\Tools\bb.exe", runner=fake)
+        cli.models("codex & literal")
+        self.assertEqual(fake.calls[0][0], [r"C:\Tools\bb.exe", "provider", "models", "codex & literal", "--json"])
+        self.assertNotIn("shell", fake.calls[0][1])
 
     @unittest.skipUnless(os.name == "nt", "Windows launcher behavior")
     def test_extensionless_node_entrypoint_uses_node_on_windows(self):
@@ -76,14 +136,17 @@ class BBCLITests(unittest.TestCase):
     def test_spawn_uses_prompt_file_and_argument_array(self):
         with tempfile.TemporaryDirectory() as directory:
             prompt = Path(directory) / "prompt.txt"
-            prompt.write_text("hello $() `literal`", encoding="utf-8")
+            prompt.write_text('Agent prompt: & | < > ^ % ! () " $() `literal`', encoding="utf-8")
             fake = FakeRunner([ok(PROVIDERS), ok(MODELS), ok({"id": "thr_1", "status": "active"})])
-            result = BBCLI(runner=fake).spawn(project="proj_1", prompt_file=prompt, provider="codex", model="model-a", reasoning="high")
+            result = BBCLI(executable=r"C:\Tools\bb.cmd", runner=fake).spawn(
+                project="proj_1", prompt_file=prompt, provider="codex", model="model-a", reasoning="high")
             self.assertEqual(result["id"], "thr_1")
             args = fake.calls[-1][0]
-            self.assertEqual(args[0:3], ["bb", "thread", "spawn"])
+            self.assertEqual(args[0], r"C:\Tools\bb.cmd")
+            self.assertEqual(args[1:3], ["thread", "spawn"])
             self.assertEqual(args[args.index("--prompt-file") + 1], str(prompt.resolve()))
             self.assertNotIn(prompt.read_text(), args)
+            self.assertNotIn("shell", fake.calls[-1][1])
 
     def test_submit_requires_idle_and_matching_provider(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, Callable, Sequence
@@ -35,11 +36,42 @@ class ProviderUnavailable(BBCLIError):
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 
 
+def _resolve_executable(override: str | None) -> str:
+    configured = override or os.environ.get("BB_CLI")
+    if configured:
+        path = Path(configured)
+        if path.is_file():
+            return configured
+        if os.name == "nt" and not path.suffix:
+            for suffix in (".exe", ".cmd"):
+                candidate = configured + suffix
+                if Path(candidate).is_file():
+                    return candidate
+                found = shutil.which(candidate)
+                if found:
+                    return found
+        return shutil.which(configured) or configured
+
+    if os.name == "nt":
+        for name in ("bb.exe", "bb.cmd"):
+            found = shutil.which(name)
+            if found:
+                return found
+        data_dirs = [Path(os.environ["BB_DATA_DIR"])] if os.environ.get("BB_DATA_DIR") else []
+        data_dirs.append(Path.home() / ".bb")
+        for data_dir in data_dirs:
+            for name in ("bb.exe", "bb.cmd"):
+                candidate = data_dir / "bin" / name
+                if candidate.is_file():
+                    return str(candidate)
+    return shutil.which("bb") or "bb"
+
+
 class BBCLI:
     def __init__(self, executable: str | None = None, *, runner: Runner = subprocess.run, command_timeout: float = 30):
         if command_timeout <= 0:
             raise ValueError("command_timeout must be positive")
-        self.executable = executable or os.environ.get("BB_CLI") or "bb"
+        self.executable = _resolve_executable(executable)
         self.command_prefix = [self.executable]
         path = Path(self.executable)
         if os.name == "nt" and path.is_file() and not path.suffix:
@@ -52,6 +84,11 @@ class BBCLI:
         self.command_timeout = command_timeout
 
     def _run(self, args: Sequence[str], *, timeout: float | None = None, json_output: bool = True) -> Any:
+        if os.name == "nt" and Path(self.executable).suffix.lower() == ".cmd":
+            # Windows may route batch files through cmd.exe even with shell=False.
+            # Keep control characters out of that command line; prompts use files.
+            if any(re.search(r'[&|<>^%!()"\r\n]', arg) for arg in args):
+                raise ValueError("BB .cmd arguments contain shell control characters")
         command = [*self.command_prefix, *args]
         try:
             result = self.runner(command, capture_output=True, text=True, encoding="utf-8",
