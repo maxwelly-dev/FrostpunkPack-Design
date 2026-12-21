@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "scope": "Verified WG-CORE-03 world generation stack; not the reference modpack",
+  "platform": {"minecraft": "1.21.1", "neoforge": "21.1.268", "java": "21"},
+  "mods": [
+    {"name": "Lithosphere", "mod_id": "mr_lithosphere", "version": "1.9", "file": "lithosphere-1.9.jar", "sha256": "08eeaf3199e6436e7d6d94474a8cc9475d5930c1d890caebb891af6907f24d21", "required": true, "depends_on": ["minecraft"]},
+    {"name": "Lithostitched", "mod_id": "lithostitched", "version": "1.8.1", "file": "lithostitched-1.8.1-neoforge-21.1.jar", "sha256": "e0da669fa5facc61a09b9b7bae21b322993de1fcd1eb05787adffb7309598cca", "required": true, "depends_on": ["minecraft", "apollib"], "bundled_dependency": {"file": "META-INF/jarjar/apollib-1.2.0-neoforge-21.1.jar", "mod_id": "apollib", "version": "1.2.0", "sha256": "d8ca42902cc4fe7c6c39917bdc2a9ec86c32c5bee3e3c3a551513f601968498b", "required": true}},
+    {"name": "Still Life", "mod_id": "mr_still_life", "version": "0.1.1", "file": "still-life-0.1.1.jar", "sha256": "0838e42c151cd4118b2baadc9fe933cc5015c611d00a54846601eb1e8b66deab", "required": true, "depends_on": ["minecraft"]},
+    {"name": "Streams Reflowing", "mod_id": "streamsreflowing", "version": "2.17.5", "file": "StreamsReflowing-1.21.1-neoforge-2.17.5.jar", "sha256": "bac3ca024434359d70ce920cddb6b374616a49ff1134da0717110ad0152422c4", "required": true, "depends_on": ["minecraft", "neoforge"]}
+  ],
+  "compatibility_datapack": {
+    "name": "WG-CORE-3 Still Life compatibility",
+    "version": "WG-CORE-3 / Still Life 0.1.1",
+    "file": "wg-core-3-still-life.zip",
+    "sha256": "0267fbfa545e1da9d64459483b51c4c96be18f3420affbea039103b94ac2b584",
+    "required": true,
+    "depends_on": ["mr_still_life"],
+    "builder": "tools/build_still_life_compat.py",
+    "builder_sha256": "41b0e2d3f1d860eb24d893ffec32901720ba19b39798d17ea57819e619bfb1cf",
+    "source_file": "still-life-0.1.1.jar",
+    "source_sha256": "0838e42c151cd4118b2baadc9fe933cc5015c611d00a54846601eb1e8b66deab"
+  }
+}

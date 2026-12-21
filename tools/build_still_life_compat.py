@@ -12,6 +12,8 @@ import zipfile
 from pathlib import Path
 
 EXPECTED_SHA256 = "0838e42c151cd4118b2baadc9fe933cc5015c611d00a54846601eb1e8b66deab"
+# Timestamp of the approved runtime ZIP. Fixing it makes rebuilds byte reproducible.
+ZIP_TIMESTAMP = (2026, 12, 21, 15, 54, 56)
 BIOMES = (
     "arctic_river", "barren_tundra", "lush_tundra",
     "snowy_boreal_alpine_tundra", "tundra_river", "wooded_tundra",
@@ -48,7 +50,9 @@ def build(source: Path, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as pack:
         for path, contents in files.items():
-            pack.writestr(path, contents)
+            entry = zipfile.ZipInfo(path, ZIP_TIMESTAMP)
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            pack.writestr(entry, contents)
     print(f"Created {target} with {len(files) - 1} overrides from {digest}")
 
 
