@@ -29,11 +29,8 @@ venv/
 /runtime/*/test-server/
 /runtime/wg-core-3/
 /runtime/dev-xxx/
-<<<<<<< HEAD
 /runtime/wg-core-07/
-=======
 /runtime/wg-core-08/
->>>>>>> wg-core-08-mountain-survey
 /runtime/*/pydeps/
 /run/
 /runs/
