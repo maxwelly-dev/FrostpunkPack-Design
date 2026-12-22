@@ -16,6 +16,7 @@ from werkzeug.exceptions import HTTPException
 
 from .continuous import run_continuously
 from .pipeline import PipelineRunner, load_config
+from .task_queue import QueueConflict, TaskQueue
 
 
 def create_app(database: str | Path, *, runner: PipelineRunner | None = None) -> Flask:
@@ -24,6 +25,7 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
     app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
     db_path = str(Path(database).resolve())
     runner = runner or PipelineRunner(db_path)
+    queue = TaskQueue(runner)
     token = secrets.token_urlsafe(32)
     workers: dict[str, threading.Thread] = {}
     workers_lock = threading.Lock()
@@ -140,6 +142,51 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
             rows = db.execute("SELECT id, state, current_stage, error, created_at FROM runs ORDER BY created_at DESC, rowid DESC").fetchall()
             return jsonify(runs=[dict(row) for row in rows])
 
+    @app.get("/api/queue")
+    def list_queue():
+        return jsonify(entries=queue.list())
+
+    @app.post("/api/queue")
+    def enqueue():
+        config = checked_config(request.get_json(silent=True))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pipeline.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            entry = queue.enqueue(path)
+        return jsonify(entry), 201
+
+    @app.get("/api/queue/<entry_id>")
+    def inspect_queue(entry_id):
+        try:
+            return jsonify(queue.inspect(entry_id))
+        except KeyError:
+            abort(404, "Unknown queue entry")
+
+    @app.post("/api/queue/<entry_id>/<action>")
+    def control_queue(entry_id, action):
+        try:
+            if action == "reorder":
+                body = request.get_json(silent=True)
+                if not isinstance(body, dict) or set(body) != {"before_id"} or (
+                    body["before_id"] is not None and not isinstance(body["before_id"], str)
+                ):
+                    abort(400, "Expected before_id string or null")
+                entry = queue.reorder(entry_id, body["before_id"])
+            elif action in {"claim", "pause", "resume", "cancel"}:
+                entry = getattr(queue, action)(entry_id)
+            elif action == "fail":
+                body = request.get_json(silent=True)
+                if not isinstance(body, dict):
+                    abort(400, "Expected a failure reason")
+                entry = queue.fail(entry_id, body.get("reason"))
+            else:
+                abort(404, "Unknown queue action")
+            return jsonify(entry)
+        except KeyError:
+            abort(404, "Unknown queue entry")
+        except (QueueConflict, ValueError) as exc:
+            abort(409, str(exc))
+
     @app.get("/api/runs/<run_id>")
     def inspect(run_id):
         try:
@@ -165,6 +212,10 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
             abort(404, "Unknown run")
         if snapshot["run"]["state"] in {"cancelled", "completed"}:
             abort(409, "Run is terminal")
+        with database_connection() as db:
+            queued = db.execute("SELECT state FROM task_queue WHERE run_id=?", (run_id,)).fetchone()
+            if queued and queued["state"] != "active":
+                abort(409, "Queue entry is not active")
         with workers_lock:
             if run_id in workers and workers[run_id].is_alive():
                 abort(409, "Worker already active")

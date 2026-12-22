@@ -116,6 +116,18 @@ def verify_commit(repository: str, commit: str) -> None:
 
 
 class PipelineRunner:
+    @staticmethod
+    def _sync_queue(db: sqlite3.Connection, run_id: str, state: str, error: str | None) -> None:
+        """Project terminal and blocked runner outcomes into an installed queue."""
+        if state not in ("completed", "cancelled", "blocked"):
+            return
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_queue'").fetchone() is None:
+            return
+        stamp = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
+        completed = f",completed_at={stamp}" if state in ("completed", "cancelled") else ""
+        db.execute(f"""UPDATE task_queue SET state=?,error=?,updated_at={stamp}{completed}
+                   WHERE run_id=? AND state='active'""", (state, error, run_id))
+
     def __init__(self, database: str | Path, bb: BBCLI | None = None):
         self.database = str(database)
         self.bb = bb or BBCLI()
@@ -191,13 +203,21 @@ class PipelineRunner:
 
     def start(self, config_path: str | Path) -> str:
         config = load_config(config_path)
+        return self.start_config(config)
+
+    @staticmethod
+    def insert_run(db: sqlite3.Connection, config: dict[str, Any]) -> str:
+        """Insert a paused run in an existing transaction (also used by queue claims)."""
         run_id = uuid.uuid4().hex
-        with self._db() as db:
-            db.execute("INSERT INTO runs(id,config,state,current_stage) VALUES(?,?,?,?)",
-                       (run_id, json.dumps(config), "paused", config["stages"][0]["id"]))
-            db.executemany("INSERT INTO stages(run_id,stage_id,state) VALUES(?,?,?)",
-                           [(run_id, s["id"], "pending") for s in config["stages"]])
+        db.execute("INSERT INTO runs(id,config,state,current_stage) VALUES(?,?,?,?)",
+                   (run_id, json.dumps(config), "paused", config["stages"][0]["id"]))
+        db.executemany("INSERT INTO stages(run_id,stage_id,state) VALUES(?,?,?)",
+                       [(run_id, s["id"], "pending") for s in config["stages"]])
         return run_id
+
+    def start_config(self, config: dict[str, Any]) -> str:
+        with self._db() as db:
+            return self.insert_run(db, config)
 
     def inspect(self, run_id: str) -> dict[str, Any]:
         with self._db() as db:
@@ -224,6 +244,7 @@ class PipelineRunner:
             if old["state"] in ("completed", "cancelled"):
                 raise PipelineError("Run is terminal")
             db.execute("UPDATE runs SET state=?,error=? WHERE id=?", (state, error, run_id))
+            self._sync_queue(db, run_id, state, error)
 
     def _stage(self, config: dict, stage_id: str) -> dict:
         return next(s for s in config["stages"] if s["id"] == stage_id)
@@ -279,6 +300,7 @@ class PipelineRunner:
                        candidate_commit=?, previous_output=? WHERE id=?""",
                        (state, stage_id if reason else target, reason, cycles, candidate,
                         run["previous_output"] if reason else output, run_id))
+            self._sync_queue(db, run_id, state, reason)
 
     def _checkpoint_log(self, run_id: str, stage_id: str, thread_id: str, *, persist: bool = True) -> list[dict]:
         with self._db() as db:
