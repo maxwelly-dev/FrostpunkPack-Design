@@ -80,14 +80,23 @@ class TaskQueue:
 
     def enqueue(self, config_path: str | Path) -> dict[str, Any]:
         """Validate and snapshot all prompts before entering the database."""
-        config = load_config(config_path)
-        entry_id = uuid.uuid4().hex
+        return self.enqueue_many([load_config(config_path)])[0]
+
+    def enqueue_many(self, configs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Insert already validated snapshots in one transaction, without claiming."""
+        if not configs:
+            raise ValueError("At least one task is required")
+        entries = []
         with self.runner._db() as db:
             db.execute("BEGIN IMMEDIATE")
             position = db.execute("SELECT COALESCE(MAX(position),-1)+1 FROM task_queue").fetchone()[0]
-            db.execute("INSERT INTO task_queue(id,task_id,config,position,state) VALUES(?,?,?,?,?)",
-                       (entry_id, config["task_id"], json.dumps(config), position, "queued"))
-            return self._entry(self._get(db, entry_id))
+            for config in configs:
+                entry_id = uuid.uuid4().hex
+                db.execute("INSERT INTO task_queue(id,task_id,config,position,state) VALUES(?,?,?,?,?)",
+                           (entry_id, config["task_id"], json.dumps(config), position, "queued"))
+                entries.append(self._entry(self._get(db, entry_id)))
+                position += 1
+        return entries
 
     def list(self) -> list[dict[str, Any]]:
         with self.runner._db() as db:

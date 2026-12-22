@@ -136,6 +136,14 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
             db.commit()
         return jsonify(name=name)
 
+    @app.delete("/api/templates/<name>")
+    def delete_template(name):
+        with database_connection() as db:
+            deleted = db.execute("DELETE FROM templates WHERE name=?", (name,)).rowcount
+        if not deleted:
+            abort(404, "Unknown template")
+        return jsonify(name=name)
+
     @app.get("/api/runs")
     def runs():
         with database_connection() as db:
@@ -144,7 +152,20 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
 
     @app.get("/api/queue")
     def list_queue():
-        return jsonify(entries=queue.list())
+        entries = queue.list()
+        with database_connection() as db:
+            progress = {row["id"]: dict(row) for row in db.execute("""
+                SELECT runs.id, runs.current_stage,
+                    COUNT(stages.stage_id) AS stage_count,
+                    SUM(CASE WHEN stages.state='completed' THEN 1 ELSE 0 END) AS completed_count
+                FROM runs LEFT JOIN stages ON stages.run_id=runs.id GROUP BY runs.id
+            """)}
+        for entry in entries:
+            run = progress.get(entry["run_id"])
+            entry["current_stage"] = run["current_stage"] if run else None
+            entry["stage_count"] = run["stage_count"] if run else len(entry["config"]["stages"])
+            entry["completed_count"] = run["completed_count"] if run else 0
+        return jsonify(entries=entries)
 
     @app.post("/api/queue")
     def enqueue():
@@ -155,10 +176,19 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
             entry = queue.enqueue(path)
         return jsonify(entry), 201
 
+    @app.post("/api/queue/batch")
+    def enqueue_batch():
+        body = request.get_json(silent=True)
+        if not isinstance(body, list) or not 1 <= len(body) <= 100:
+            abort(400, "Expected an array of 1 to 100 task configurations")
+        configs = [checked_config(item) for item in body]
+        return jsonify(entries=queue.enqueue_many(configs)), 201
+
     @app.get("/api/queue/<entry_id>")
     def inspect_queue(entry_id):
         try:
-            return jsonify(queue.inspect(entry_id))
+            entry = queue.inspect(entry_id)
+            return jsonify(**entry, execution=runner.inspect(entry["run_id"]) if entry["run_id"] else None)
         except KeyError:
             abort(404, "Unknown queue entry")
 
