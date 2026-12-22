@@ -214,7 +214,9 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
             abort(409, "Run is terminal")
         with database_connection() as db:
             queued = db.execute("SELECT state FROM task_queue WHERE run_id=?", (run_id,)).fetchone()
-            if queued and queued["state"] != "active":
+            if queued and (queued["state"] != "active" or
+                           (snapshot["run"]["state"] == "paused" and
+                            snapshot["run"]["error"] == "Paused by operator")):
                 abort(409, "Queue entry is not active")
         with workers_lock:
             if run_id in workers and workers[run_id].is_alive():

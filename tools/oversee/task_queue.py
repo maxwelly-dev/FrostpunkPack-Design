@@ -61,19 +61,22 @@ class TaskQueue:
 
     @staticmethod
     def _refresh(db: sqlite3.Connection) -> None:
-        """Project terminal runner outcomes without touching attempts or dispatching."""
+        """Project operator pauses and runner outcomes without dispatching."""
         db.execute(f"""UPDATE task_queue SET
             state=(SELECT CASE state WHEN 'completed' THEN 'completed'
-                       WHEN 'cancelled' THEN 'cancelled' ELSE 'blocked' END
+                       WHEN 'cancelled' THEN 'cancelled'
+                       WHEN 'paused' THEN 'paused' ELSE 'blocked' END
                    FROM runs WHERE runs.id=task_queue.run_id),
             error=(SELECT error FROM runs WHERE runs.id=task_queue.run_id),
             updated_at={_STAMP},
             completed_at=CASE WHEN (SELECT state FROM runs WHERE runs.id=task_queue.run_id)
                                   IN ('completed','cancelled') THEN {_STAMP}
                               ELSE completed_at END
-            WHERE state='active' AND run_id IS NOT NULL
-              AND (SELECT state FROM runs WHERE runs.id=task_queue.run_id)
-                  IN ('completed','cancelled','blocked')""")
+            WHERE state='active' AND run_id IS NOT NULL AND (
+                (SELECT state FROM runs WHERE runs.id=task_queue.run_id)
+                    IN ('completed','cancelled','blocked') OR
+                (SELECT state FROM runs WHERE runs.id=task_queue.run_id)='paused' AND
+                (SELECT error FROM runs WHERE runs.id=task_queue.run_id)='Paused by operator')""")
 
     def enqueue(self, config_path: str | Path) -> dict[str, Any]:
         """Validate and snapshot all prompts before entering the database."""

@@ -97,6 +97,26 @@ class QueueTests(unittest.TestCase):
             TaskQueue(PipelineRunner(self.db, self.bb)).claim(entry["id"])
         self.assertEqual(self.bb.calls, [])
 
+    def test_existing_runner_pause_projects_to_queue_and_survives_restart(self):
+        entry = self.queue.claim(self.queue.enqueue(self.config)["id"])
+        self.runner.pause(entry["run_id"])
+        with self.runner._db() as db:
+            state = db.execute("SELECT state FROM task_queue WHERE id=?", (entry["id"],)).fetchone()[0]
+        self.assertEqual(state, "paused")
+        restarted = TaskQueue(PipelineRunner(self.db, self.bb))
+        self.assertEqual(restarted.inspect(entry["id"])["state"], "paused")
+        self.assertEqual(restarted.resume(entry["id"])["state"], "active")
+        self.assertIsNone(self.runner.inspect(entry["run_id"])["run"]["error"])
+        self.assertEqual(self.bb.calls, [])
+
+    def test_refresh_repairs_stale_operator_pause_without_touching_transient_pause(self):
+        entry = self.queue.claim(self.queue.enqueue(self.config)["id"])
+        with self.runner._db() as db:
+            db.execute("UPDATE runs SET state='paused',error='Paused by operator' WHERE id=?", (entry["run_id"],))
+        self.assertEqual(self.queue.inspect(entry["id"])["state"], "paused")
+        other = self.queue.claim(self.queue.enqueue(self.config)["id"])
+        self.assertEqual(self.queue.inspect(other["id"])["state"], "active")
+
     def _try_claim(self, entry_id):
         try:
             return TaskQueue(PipelineRunner(self.db, self.bb)).claim(entry_id)
@@ -166,9 +186,12 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(client.get("/api/queue").json["entries"][0]["id"], second)
         self.assertEqual(client.post(f"/api/queue/{entry_id}/claim", headers=headers).status_code, 200)
         self.assertEqual(client.post(f"/api/queue/{entry_id}/claim", headers=headers).status_code, 409)
-        self.assertEqual(client.post(f"/api/queue/{entry_id}/pause", headers=headers).status_code, 200)
         run_id = client.get(f"/api/queue/{entry_id}").json["run_id"]
+        self.assertEqual(client.post(f"/api/runs/{run_id}/pause", headers=headers).status_code, 200)
+        self.assertEqual(client.get(f"/api/queue/{entry_id}").json["state"], "paused")
         self.assertEqual(client.post(f"/api/runs/{run_id}/dispatch", json={"confirm": True}, headers=headers).status_code, 409)
+        self.assertEqual(client.post(f"/api/queue/{entry_id}/resume", headers=headers).status_code, 200)
+        self.assertEqual(client.get(f"/api/queue/{entry_id}").json["state"], "active")
         self.assertEqual(self.bb.calls, [])
 
 

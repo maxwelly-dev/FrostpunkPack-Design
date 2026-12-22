@@ -118,8 +118,10 @@ def verify_commit(repository: str, commit: str) -> None:
 class PipelineRunner:
     @staticmethod
     def _sync_queue(db: sqlite3.Connection, run_id: str, state: str, error: str | None) -> None:
-        """Project terminal and blocked runner outcomes into an installed queue."""
-        if state not in ("completed", "cancelled", "blocked"):
+        """Project operator pauses and runner outcomes into an installed queue."""
+        if state == "paused" and error != "Paused by operator":
+            return
+        if state not in ("paused", "completed", "cancelled", "blocked"):
             return
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_queue'").fetchone() is None:
             return
