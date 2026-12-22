@@ -29,6 +29,7 @@ venv/
 /runtime/*/test-server/
 /runtime/wg-core-3/
 /runtime/dev-xxx/
+/runtime/wg-core-07/
 /runtime/*/pydeps/
 /run/
 /runs/
