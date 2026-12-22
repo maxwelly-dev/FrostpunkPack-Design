@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Callable
 
-from .pipeline import PipelineRunner
+from .pipeline import PipelineRunner, recovery_options, AUTO_WAIT_REASONS
 
 
 TERMINAL_STATES = frozenset({"completed", "cancelled", "blocked"})
-RETRYABLE_PAUSES = frozenset({"Wait timed out; stage remains in flight", "Submission remains queued"})
+RETRYABLE_PAUSES = AUTO_WAIT_REASONS
 
 
 def _progress(snapshot: dict) -> str:
@@ -40,7 +41,7 @@ def run_continuously(
     """Advance safe stages until completion or a condition requiring an operator.
 
     Each iteration delegates to resume, preserving its submission intent and lock.
-    A timeout or queued send is polled; all other pauses require manual action.
+    Recoverable waits are polled; technical and operator stops require manual action.
     KeyboardInterrupt propagates without changing the SQLite checkpoint.
     """
     if poll_seconds <= 0 or wait_seconds <= 0:
@@ -59,7 +60,10 @@ def run_continuously(
             return snapshot
         transient = run["error"] in RETRYABLE_PAUSES
         if transient:
-            sleep(poll_seconds)
+            stage = next((s for s in snapshot["stages"] if s["stage_id"] == run["current_stage"]), None)
+            options = recovery_options(json.loads(run["config"]))
+            count = stage["poll_count"] if stage else 1
+            sleep(min(30, poll_seconds * options["backoff"] ** min(max(count - 1, 0), 8)))
             # Inspect again so cancellation or an operator pause is seen before
             # the next BB call. A restart follows the same checkpoint path.
             snapshot = runner.inspect(run_id)

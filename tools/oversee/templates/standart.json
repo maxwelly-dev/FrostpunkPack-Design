@@ -1,4 +1,3 @@
-
 {
   "task_id": "DEV-001",
   "project": "proj_ees9t637vb",
@@ -27,19 +26,28 @@
       "id": "solution",
       "role": "developer",
       "prompt": "Read AGENTS.md. TASK: [INSERT TASK]. Inspect existing implementation. Implement the smallest maintainable solution. Run relevant tests. Record actual evidence and changed files. No unrelated changes, commit or push.",
-      "next": "review"
+      "next": "review",
+      "required_checks": [
+        "implementation-check"
+      ]
     },
     {
       "id": "review",
       "role": "reviewer",
       "prompt": "Read AGENTS.md. Independently review the implementation against task requirements. Inspect actual changes and validation evidence. Identify defects, regressions and missing requirements. Do not modify files. Previous result: {{previous_output}}",
-      "next": "report"
+      "next": "report",
+      "required_checks": [
+        "implementation-check"
+      ]
     },
     {
       "id": "report",
       "role": "reporter",
       "prompt": "Summarize the task outcome, implementation, review findings, validation and remaining blockers. Do not claim success if review failed. Do not modify files. Previous result: {{previous_output}}",
-      "next": null
+      "next": null,
+      "required_checks": [
+        "implementation-check"
+      ]
     }
   ]
 }

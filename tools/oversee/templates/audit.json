@@ -1,4 +1,3 @@
-
 {
   "task_id": "AUDIT-001",
   "project": "proj_ees9t637vb",
@@ -15,7 +14,10 @@
       "id": "audit",
       "role": "auditor",
       "prompt": "Read AGENTS.md. AUDIT: [INSERT AUDIT SCOPE]. Inspect actual repository state and relevant evidence. Classify findings by severity. Provide exact paths and actionable recommendations. Strictly read-only. Do not modify, delete, stage, commit or push anything.",
-      "next": null
+      "next": null,
+      "required_checks": [
+        "implementation-check"
+      ]
     }
   ]
 }

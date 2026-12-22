@@ -107,7 +107,7 @@ class ContinuousTests(unittest.TestCase):
                 self.assertIn(status, result["run"]["error"])
                 self.assertEqual(result["run"]["current_stage"], "one")
         self.bb.result_status = "PASS"
-        self.bb.output_override = "malformed"
+        self.bb.output_override = "["
         run = self.runner.start(self.config)
         result = run_continuously(self.runner, run, report=lambda _: None)
         self.assertEqual(result["run"]["state"], "paused")

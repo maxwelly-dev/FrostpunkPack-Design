@@ -14,14 +14,19 @@
       "id": "inspect",
       "role": "agent",
       "prompt": "Inspect the current Git HEAD and repository status. Record actual evidence. Do not modify files.",
-      "required_checks": ["git-head"],
+      "required_checks": [
+        "git-head"
+      ],
       "next": "verify"
     },
     {
       "id": "verify",
       "role": "agent",
       "prompt": "Verify the previous result without modifying files. Previous result: {{previous_output}}",
-      "next": null
+      "next": null,
+      "required_checks": [
+        "implementation-check"
+      ]
     }
   ]
 }

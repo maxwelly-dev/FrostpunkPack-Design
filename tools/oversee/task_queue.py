@@ -7,6 +7,7 @@ entry remains attached to its run after restart, including uncertain attempts.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from pathlib import Path
@@ -45,6 +46,32 @@ class TaskQueue:
                 completed_at TEXT
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS task_queue_order ON task_queue(position, id)")
+            db.execute("""CREATE TABLE IF NOT EXISTS task_id_sequences (
+                prefix TEXT PRIMARY KEY, next_value INTEGER NOT NULL)""")
+
+    def allocate_task_id(self, prefix: str = "TASK") -> str:
+        if not isinstance(prefix, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", prefix):
+            raise ValueError("Generated task ID prefix must be letters and digits, beginning with a letter")
+        prefix = prefix.upper()
+        with self.runner._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT next_value FROM task_id_sequences WHERE prefix=?", (prefix,)).fetchone()
+            number = row[0] if row else 1
+            occupied = {row[0] for row in db.execute("SELECT task_id FROM task_queue")}
+            occupied.update(json.loads(row[0]).get("task_id") for row in db.execute("SELECT config FROM runs"))
+            while True:
+                task_id = f"{prefix}-{number:06d}"
+                if task_id not in occupied:
+                    break
+                number += 1
+            db.execute("INSERT OR REPLACE INTO task_id_sequences VALUES(?,?)", (prefix, number + 1))
+            return task_id
+
+    def duplicate(self, config: dict) -> bool:
+        """Detect a reused logical task ID; reruns remain explicit."""
+        with self.runner._db() as db:
+            return db.execute("SELECT 1 FROM task_queue WHERE task_id=? LIMIT 1",
+                              (config["task_id"],)).fetchone() is not None
 
     @staticmethod
     def _entry(row: sqlite3.Row) -> dict[str, Any]:
@@ -78,17 +105,30 @@ class TaskQueue:
                 (SELECT state FROM runs WHERE runs.id=task_queue.run_id)='paused' AND
                 (SELECT error FROM runs WHERE runs.id=task_queue.run_id)='Paused by operator')""")
 
-    def enqueue(self, config_path: str | Path) -> dict[str, Any]:
+    def enqueue(self, config_path: str | Path, *, allow_rerun: bool = True) -> dict[str, Any]:
         """Validate and snapshot all prompts before entering the database."""
-        return self.enqueue_many([load_config(config_path)])[0]
+        return self.enqueue_many([load_config(config_path)], allow_rerun=allow_rerun)[0]
 
-    def enqueue_many(self, configs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def enqueue_many(self, configs: list[dict[str, Any]], *, allow_rerun: bool | list[bool] = True) -> list[dict[str, Any]]:
         """Insert already validated snapshots in one transaction, without claiming."""
         if not configs:
             raise ValueError("At least one task is required")
+        for config in configs:
+            self.runner._validate_snapshot(config)
         entries = []
         with self.runner._db() as db:
             db.execute("BEGIN IMMEDIATE")
+            flags = [allow_rerun] * len(configs) if isinstance(allow_rerun, bool) else allow_rerun
+            if len(flags) != len(configs):
+                raise ValueError("Rerun flags must match task count")
+            seen = set()
+            for config, permitted in zip(configs, flags):
+                if not permitted:
+                    if config["task_id"] in seen or db.execute(
+                        "SELECT 1 FROM task_queue WHERE task_id=? LIMIT 1", (config["task_id"],)
+                    ).fetchone():
+                        raise QueueConflict("Duplicate task submission; allow an intentional rerun explicitly")
+                seen.add(config["task_id"])
             position = db.execute("SELECT COALESCE(MAX(position),-1)+1 FROM task_queue").fetchone()[0]
             for config in configs:
                 entry_id = uuid.uuid4().hex
@@ -172,7 +212,7 @@ class TaskQueue:
                 run = db.execute("SELECT state,error FROM runs WHERE id=?", (row["run_id"],)).fetchone()
                 if row["state"] == "paused" and (run["state"] != "paused" or run["error"] != "Paused by operator"):
                     raise QueueConflict("Run changed while entry was paused")
-                if row["state"] == "blocked" and run["state"] != "blocked":
+                if row["state"] == "blocked" and run["state"] not in ("blocked", "paused"):
                     raise QueueConflict("Run changed while entry was blocked")
                 db.execute("UPDATE runs SET state='paused',error=NULL WHERE id=?", (row["run_id"],))
             state = "active" if row["run_id"] else "queued"

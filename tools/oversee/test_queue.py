@@ -20,7 +20,7 @@ class QueueTests(unittest.TestCase):
         self.db = Path(self.tmp.name) / "state.db"
         self.config = Path(self.tmp.name) / "pipeline.json"
         self.config.write_text(json.dumps({
-            "task_id": "QUEUE-TEST", "project": "project",
+            "task_id": "QUEUE-TEST", "project": "project", "verification_exemption": "Legacy queue fixture",
             "roles": {"worker": {"provider": "codex", "model": "model-a"}},
             "stages": [{"id": "one", "role": "worker", "prompt": "Do work"}],
         }), encoding="utf-8")
@@ -180,7 +180,7 @@ class QueueTests(unittest.TestCase):
         first = client.post("/api/queue", json=config, headers=headers)
         self.assertEqual(first.status_code, 201)
         entry_id = first.json["id"]
-        second = client.post("/api/queue", json=config, headers=headers).json["id"]
+        second = client.post("/api/queue", json={**config, "allow_rerun": True}, headers=headers).json["id"]
         self.assertEqual(client.post(f"/api/queue/{second}/reorder", json={"before_id": entry_id},
                                      headers=headers).status_code, 200)
         self.assertEqual(client.get("/api/queue").json["entries"][0]["id"], second)

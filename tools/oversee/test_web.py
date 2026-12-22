@@ -24,7 +24,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.token = re.search(r'name="oversee-token" content="([^"]+)"', page.get_data(as_text=True)).group(1)
         self.headers = {"X-Oversee-Token": self.token}
-        self.config = {"task_id": "WEB-TEST", "project": "proj_test",
+        self.config = {"task_id": "WEB-TEST", "project": "proj_test", "verification_exemption": "Legacy web fixture",
                        "roles": {"worker": {"provider": "codex", "model": "model-a", "reasoning": "low"}},
                        "stages": [{"id": "one", "role": "worker", "prompt": "Inspect"},
                                   {"id": "two", "role": "worker", "prompt": "Verify {{previous_output}}"}]}
@@ -113,7 +113,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/queue').json['entries'], [])
         self.assertEqual(self.client.post('/api/validate', json=invalid_title, headers=self.headers).status_code, 400)
         titled = {**self.config, 'title': 'A task title'}
-        created = self.client.post('/api/queue/batch', json=[titled, self.config], headers=self.headers)
+        created = self.client.post('/api/queue/batch', json=[titled, {**self.config, 'allow_rerun': True}], headers=self.headers)
         self.assertEqual(created.status_code, 201)
         entries = self.client.get('/api/queue').json['entries']
         self.assertEqual([x['id'] for x in entries], [x['id'] for x in created.json['entries']])

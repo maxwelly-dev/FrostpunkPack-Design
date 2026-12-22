@@ -28,7 +28,8 @@ def main() -> int:
     if args.command == "start":
         result = {"run_id": runner.start(args.config)}
     elif args.command == "resume":
-        result = runner.resume(args.run_id, wait_seconds=args.wait_seconds)
+        result = runner.resume(args.run_id, wait_seconds=args.wait_seconds,
+                               allow_operator_resume=True)
     elif args.command == "run":
         try:
             result = run_continuously(runner, args.run_id, poll_seconds=args.poll_seconds,

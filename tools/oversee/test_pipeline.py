@@ -88,7 +88,8 @@ class PipelineTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.config = self.root / "pipeline.json"
         self.config.write_text(json.dumps({
-            "task_id": "TEST-1", "project": "proj_1",
+            "task_id": "TEST-1", "project": "proj_1", "verification_exemption": "Legacy fixture stages without checks",
+            "recovery": {"automatic_result_repair": False},
             "roles": {"worker": {"provider": "codex", "model": "model-a", "reasoning": "high"}},
             "stages": [{"id": "one", "role": "worker", "prompt": "first", "required_checks": ["unit"]},
                        {"id": "two", "role": "worker", "prompt": "next: {{previous_output}}"}]
@@ -169,10 +170,13 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("Uncertain submission", result["run"]["error"])
         self.assertEqual(len(self.bb.calls), 1)
 
-    def test_idle_without_valid_current_result_pauses_without_resending(self):
+    def test_idle_without_valid_current_result_waits_or_pauses_without_resending(self):
         run = self.runner.start(self.config)
-        for invalid, reason in (("", "Missing"), ("done", "Malformed"), ("[]", "Malformed")):
+        for invalid, reason in (("", "Waiting for final structured result"),
+                                ("done", "Waiting for final structured result"),
+                                ("[]", "Malformed")):
             with self.subTest(invalid=invalid):
+                self.bb.events.append({"seq": self.bb.events[-1]["seq"] + 1, "type": "message", "data": {}})
                 self.bb.output_override = invalid
                 result = self.runner.resume(run)
                 self.assertEqual(result["run"]["state"], "paused")
@@ -182,6 +186,7 @@ class PipelineTests(unittest.TestCase):
         self.bb.output_override = None
         stale = json.loads(self.bb.output("thr_1"))
         stale["attempt_id"] = "previous-attempt"
+        self.bb.events.append({"seq": self.bb.events[-1]["seq"] + 1, "type": "message", "data": {}})
         self.bb.output_override = json.dumps(stale)
         self.assertIn("Stale", self.runner.resume(run)["run"]["error"])
         self.assertEqual(len(self.bb.calls), 1)
@@ -194,6 +199,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result["run"]["state"], "paused")
         missing = json.loads(self.bb.output("thr_1"))
         missing["verification"] = []
+        self.bb.events.append({"seq": self.bb.events[-1]["seq"] + 1, "type": "message", "data": {}})
         self.bb.output_override = json.dumps(missing)
         self.assertIn("Missing required verification", self.runner.resume(run)["run"]["error"])
         self.assertEqual(len(self.bb.calls), 1)
@@ -203,7 +209,7 @@ class PipelineTests(unittest.TestCase):
         self.bb.thread_status = "active"
         self.bb.timeout = True
         initial = self.runner.resume(run)
-        self.assertIn("timed out", initial["run"]["error"])
+        self.assertEqual(initial["run"]["error"], "Agent working")
         self.assertEqual(initial["stages"][0]["state"], "in_flight")
         self.bb.timeout = False
         resumed = PipelineRunner(self.root / "state.db", self.bb).resume(run)
@@ -252,6 +258,7 @@ class PipelineTests(unittest.TestCase):
         self.bb.commit = COMMIT
         self.assertIn("implementation commit", self.runner.resume(run)["run"]["error"])
         self.bb.commit = "b" * 40
+        self.bb.events.append({"seq": self.bb.events[-1]["seq"] + 1, "type": "message", "data": {}})
         self.assertEqual(self.runner.resume(run)["run"]["current_stage"], "report")
         self.assertEqual(self.runner.resume(run)["run"]["state"], "completed")
 

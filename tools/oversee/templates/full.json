@@ -1,4 +1,3 @@
-
 {
   "task_id": "DEV-002",
   "project": "proj_ees9t637vb",
@@ -27,31 +26,46 @@
       "id": "solution",
       "role": "developer",
       "prompt": "Read AGENTS.md. TASK: [INSERT TASK]. Inspect relevant code and documentation. Implement the task, run validation and record evidence. No unrelated changes, commit or push.",
-      "next": "review"
+      "next": "review",
+      "required_checks": [
+        "implementation-check"
+      ]
     },
     {
       "id": "review",
       "role": "reviewer",
       "prompt": "Independently verify task requirements, actual implementation, tests and compatibility. Report confirmed defects and their severity. Read-only. Previous result: {{previous_output}}",
-      "next": "redo"
+      "next": "redo",
+      "required_checks": [
+        "implementation-check"
+      ]
     },
     {
       "id": "redo",
       "role": "developer",
       "prompt": "Address confirmed review findings only. If review passed, make no changes. Run relevant validation after fixes. No commit or push. Previous result: {{previous_output}}",
-      "next": "re-review"
+      "next": "re-review",
+      "required_checks": [
+        "implementation-check"
+      ]
     },
     {
       "id": "re-review",
       "role": "reviewer",
       "prompt": "Verify that confirmed findings are resolved and no regressions were introduced. Inspect actual changes. Read-only. Previous result: {{previous_output}}",
-      "next": "report"
+      "next": "report",
+      "required_checks": [
+        "implementation-check"
+      ]
     },
     {
       "id": "report",
       "role": "reporter",
       "prompt": "Report final outcome, changed files, validation evidence, unresolved findings and readiness. Do not modify files or fabricate success. Previous result: {{previous_output}}",
-      "next": null
+      "next": null,
+      "required_checks": [
+        "implementation-check"
+      ]
     }
   ]
 }

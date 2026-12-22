@@ -15,8 +15,9 @@ from flask import Flask, abort, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from .continuous import run_continuously
-from .pipeline import PipelineRunner, load_config
+from .pipeline import PipelineRunner, load_config, recovery_options
 from .task_queue import QueueConflict, TaskQueue
+from .task_identity import declared_task, primary_prompt, resolve
 
 
 def create_app(database: str | Path, *, runner: PipelineRunner | None = None) -> Flask:
@@ -24,6 +25,7 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
     app.config["JSON_SORT_KEYS"] = False
     app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
     db_path = str(Path(database).resolve())
+    owned_runner = runner is None
     runner = runner or PipelineRunner(db_path)
     queue = TaskQueue(runner)
     token = secrets.token_urlsafe(32)
@@ -80,10 +82,17 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
         environment = (request.args.get("environment") or "").strip() or None
         return jsonify(models=runner.bb.models(provider.strip(), environment=environment))
 
-    def checked_config(value):
+    def checked_config(value, *, preset=False):
         if not isinstance(value, dict):
             abort(400, "Configuration must be a JSON object")
         value = json.loads(json.dumps(value))
+        mode = value.pop("task_id_mode", "manual")
+        prefix = value.pop("task_id_prefix", "TASK")
+        override = value.pop("task_id_override", False)
+        reserved = value.pop("reserved_task_id", None)
+        value.pop("allow_rerun", None)
+        if mode not in ("auto", "manual") or not isinstance(override, bool):
+            abort(400, "Invalid task ID mode or override")
         if "title" in value and not isinstance(value["title"], str):
             abort(400, "Task title must be text")
         if isinstance(value.get("project"), str):
@@ -111,17 +120,46 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
         stages = value.get("stages")
         if not isinstance(stages, list) or any(not isinstance(s, dict) or "prompt_file" in s for s in stages):
             abort(400, "Each stage must contain an inline prompt")
+        if not preset:
+            try:
+                declared, _ = declared_task(primary_prompt(value))
+                generated = None
+                if mode == "auto" and not declared:
+                    generated = reserved if reserved else queue.allocate_task_id(prefix)
+                value = resolve(value, generated=generated, manual=mode == "manual", override=override,
+                                prior_generated=reserved)
+            except ValueError as exc:
+                abort(400, str(exc))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "pipeline.json"
             path.write_text(json.dumps(value), encoding="utf-8")
             try:
-                return load_config(path)
+                return load_config(path, preset=preset)
             except (ValueError, KeyError, TypeError) as exc:
                 abort(400, str(exc))
 
     @app.post("/api/validate")
     def validate():
         return jsonify(config=checked_config(request.get_json(silent=True)))
+
+    @app.post("/api/task-identity")
+    def task_identity():
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            abort(400, "Expected a configuration object")
+        try:
+            declared, title = declared_task(primary_prompt(body))
+            mode = body.get("task_id_mode", "auto")
+            if mode == "manual":
+                result = resolve(body, manual=True, override=body.get("task_id_override", False))
+                return jsonify(task_id=result["task_id"], title=title, source="manual")
+            if mode != "auto":
+                abort(400, "Invalid task ID mode")
+            generated = None if declared else body.get("reserved_task_id") or queue.allocate_task_id(body.get("task_id_prefix", "TASK"))
+            result = resolve(body, generated=generated, prior_generated=body.get("reserved_task_id"))
+            return jsonify(task_id=result["task_id"], title=title, source="declared" if declared else "generated")
+        except ValueError as exc:
+            abort(400, str(exc))
 
     @app.get("/api/templates")
     def templates():
@@ -132,7 +170,7 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
     def save_template(name):
         if not name or len(name) > 80 or not all(c.isalnum() or c in " _-." for c in name):
             abort(400, "Template name must be 1–80 letters, digits, spaces, _, - or .")
-        config = checked_config(request.get_json(silent=True))
+        config = checked_config(request.get_json(silent=True), preset=True)
         with database_connection() as db:
             db.execute("INSERT OR REPLACE INTO templates VALUES (?,?)", (name, json.dumps(config)))
             db.commit()
@@ -171,11 +209,17 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
 
     @app.post("/api/queue")
     def enqueue():
-        config = checked_config(request.get_json(silent=True))
+        body = request.get_json(silent=True)
+        config = checked_config(body)
+        if queue.duplicate(config) and not body.get("allow_rerun", False):
+            abort(409, "Duplicate task submission; set allow_rerun=true for an intentional rerun")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "pipeline.json"
             path.write_text(json.dumps(config), encoding="utf-8")
-            entry = queue.enqueue(path)
+            try:
+                entry = queue.enqueue(path, allow_rerun=body.get("allow_rerun", False))
+            except QueueConflict as exc:
+                abort(409, str(exc))
         return jsonify(entry), 201
 
     @app.post("/api/queue/batch")
@@ -184,7 +228,12 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
         if not isinstance(body, list) or not 1 <= len(body) <= 100:
             abort(400, "Expected an array of 1 to 100 task configurations")
         configs = [checked_config(item) for item in body]
-        return jsonify(entries=queue.enqueue_many(configs)), 201
+        if any(queue.duplicate(config) and not item.get("allow_rerun", False) for item, config in zip(body, configs)):
+            abort(409, "Duplicate task submission; set allow_rerun=true for an intentional rerun")
+        try:
+            return jsonify(entries=queue.enqueue_many(configs, allow_rerun=[item.get("allow_rerun", False) for item in body])), 201
+        except QueueConflict as exc:
+            abort(409, str(exc))
 
     @app.get("/api/queue/<entry_id>")
     def inspect_queue(entry_id):
@@ -257,8 +306,10 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
             def work():
                 try:
                     if resume and snapshot["run"]["error"]:
-                        runner.resume(run_id, wait_seconds=2)
-                    run_continuously(runner, run_id, wait_seconds=2, poll_seconds=2, report=lambda _: None)
+                        runner.resume(run_id, wait_seconds=2, allow_operator_resume=True)
+                    settings = recovery_options(json.loads(snapshot["run"]["config"]))
+                    run_continuously(runner, run_id, wait_seconds=min(settings["poll_seconds"], 30),
+                                     poll_seconds=settings["poll_seconds"], report=lambda _: None)
                 except Exception as exc:
                     try:
                         runner._set_state(run_id, "blocked", f"Worker error: {type(exc).__name__}: {exc}")
@@ -290,4 +341,39 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
         except RuntimeError as exc:
             abort(409, str(exc))
 
+    if owned_runner:
+        # A restarted server claims only in-flight work and persisted readiness waits.
+        recover_ids = runner.recoverable_runs()
+        def recover_all():
+            for run_id in recover_ids:
+                claim_owner = secrets.token_hex(16)
+                if not runner.claim_recovery(run_id, claim_owner):
+                    continue
+                stop = threading.Event()
+                def heartbeat():
+                    while not stop.wait(15):
+                        runner.claim_recovery(run_id, claim_owner)
+                beat = threading.Thread(target=heartbeat, daemon=True)
+                beat.start()
+                try:
+                    with database_connection() as db:
+                        db.execute("UPDATE task_queue SET state='active' WHERE run_id=? AND state='blocked'", (run_id,))
+                    runner.resume(run_id, wait_seconds=2)
+                    if runner.inspect(run_id)["run"]["state"] not in ("blocked", "cancelled", "completed"):
+                        settings = recovery_options(json.loads(runner.inspect(run_id)["run"]["config"]))
+                        run_continuously(runner, run_id, poll_seconds=settings["poll_seconds"],
+                                         wait_seconds=min(settings["poll_seconds"], 30),
+                                         report=lambda _: None)
+                except Exception as exc:
+                    runner._blocked(run_id, f"Recovery worker error: {type(exc).__name__}: {exc}")
+                finally:
+                    stop.set()
+                    beat.join(timeout=1)
+                    runner.release_recovery(run_id, claim_owner)
+        worker = threading.Thread(target=recover_all, daemon=True, name="oversee-recovery")
+        workers["startup-recovery"] = worker
+        for recover_run_id in recover_ids:
+            workers[recover_run_id] = worker
+        if recover_ids:
+            worker.start()
     return app

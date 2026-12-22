@@ -1,4 +1,3 @@
-
 {
   "task_id": "QUICK-001",
   "project": "proj_ees9t637vb",
@@ -15,7 +14,10 @@
       "id": "execute",
       "role": "agent",
       "prompt": "Read AGENTS.md. TASK: [INSERT TASK]. Make minimal scoped changes. Run relevant checks. Report actual results, changed files and blockers. No unrelated changes, commit or push.",
-      "next": null
+      "next": null,
+      "required_checks": [
+        "implementation-check"
+      ]
     }
   ]
 }

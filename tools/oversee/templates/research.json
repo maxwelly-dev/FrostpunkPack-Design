@@ -1,4 +1,3 @@
-
 {
   "task_id": "RES-001",
   "project": "proj_ees9t637vb",
@@ -21,13 +20,19 @@
       "id": "research",
       "role": "researcher",
       "prompt": "Read AGENTS.md. RESEARCH: [INSERT QUESTION]. Inspect relevant source code, documentation and dependency versions. Separate confirmed facts from assumptions. Identify implementation options and compatibility risks. Read-only. Record evidence.",
-      "next": "review"
+      "next": "review",
+      "required_checks": [
+        "implementation-check"
+      ]
     },
     {
       "id": "review",
       "role": "reviewer",
       "prompt": "Verify research findings against available evidence. Correct unsupported conclusions. Return verified findings, recommended approach, risks and suggested implementation tasks. Read-only. Previous result: {{previous_output}}",
-      "next": null
+      "next": null,
+      "required_checks": [
+        "implementation-check"
+      ]
     }
   ]
 }
