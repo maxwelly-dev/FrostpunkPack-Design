@@ -16,7 +16,7 @@ function utcDate(raw){const iso=raw.includes('T')?raw:raw.replace(' ','T');retur
 function localStamp(raw){if(!raw)return '—';const date=utcDate(raw);return Number.isNaN(date.valueOf())?raw:new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'medium'}).format(date)}
 function stampNumber(raw){if(!raw)return -Infinity;const value=utcDate(raw).valueOf();return Number.isNaN(value)?-Infinity:value}
 function sortedTasks(rows){const sign=taskPreferences.direction==='asc'?1:-1;return [...rows].sort((a,b)=>{const difference=stampNumber(a[taskPreferences.sort])-stampNumber(b[taskPreferences.sort]);return difference?sign*difference:a.id.localeCompare(b.id)})}
-function taskTitle(entry){return entry.config.title||entry.task_id}
+function taskTitle(entry){return typeof entry.config.title==='string'&&entry.config.title.trim()?entry.config.title:entry.task_id}
 function taskButton(label,action){const button=node('button',label);button.type='button';button.onclick=action;return button}
 async function queueAction(entry,action,body){if(action==='cancel'&&!confirm(`Cancel ${entry.task_id}?`))return;await api(`/api/queue/${encodeURIComponent(entry.id)}/${action}`,'POST',body);await refreshTasks();if(selectedTask===entry.id)await inspectTask()}
 function renderTasks(){const host=$('task-groups');host.replaceChildren();const query=taskPreferences.search.toLocaleLowerCase();const matching=taskRows.filter(e=>(!taskPreferences.status||e.state===taskPreferences.status)&&(!query||e.task_id.toLocaleLowerCase().includes(query)||taskTitle(e).toLocaleLowerCase().includes(query)));

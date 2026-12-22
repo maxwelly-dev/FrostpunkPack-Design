@@ -107,12 +107,19 @@ class WebTests(unittest.TestCase):
         rejected = self.client.post('/api/queue/batch', json=[self.config, invalid], headers=self.headers)
         self.assertEqual(rejected.status_code, 400)
         self.assertEqual(self.client.get('/api/queue').json['entries'], [])
-        created = self.client.post('/api/queue/batch', json=[self.config, self.config], headers=self.headers)
+        invalid_title = {**self.config, 'title': 123}
+        rejected = self.client.post('/api/queue/batch', json=[self.config, invalid_title], headers=self.headers)
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(self.client.get('/api/queue').json['entries'], [])
+        self.assertEqual(self.client.post('/api/validate', json=invalid_title, headers=self.headers).status_code, 400)
+        titled = {**self.config, 'title': 'A task title'}
+        created = self.client.post('/api/queue/batch', json=[titled, self.config], headers=self.headers)
         self.assertEqual(created.status_code, 201)
         entries = self.client.get('/api/queue').json['entries']
         self.assertEqual([x['id'] for x in entries], [x['id'] for x in created.json['entries']])
         self.assertEqual(entries[0]['stage_count'], 2)
         self.assertEqual(entries[0]['completed_count'], 0)
+        self.assertEqual(entries[0]['config']['title'], 'A task title')
         self.assertEqual([x['position'] for x in entries], [0, 1])
         entry_id = entries[0]['id']
         reordered = self.client.post(f"/api/queue/{entries[1]['id']}/reorder",

@@ -84,6 +84,8 @@ def create_app(database: str | Path, *, runner: PipelineRunner | None = None) ->
         if not isinstance(value, dict):
             abort(400, "Configuration must be a JSON object")
         value = json.loads(json.dumps(value))
+        if "title" in value and not isinstance(value["title"], str):
+            abort(400, "Task title must be text")
         if isinstance(value.get("project"), str):
             value["project"] = value["project"].strip()
         if isinstance(value.get("repository"), str) and value["repository"].strip():
